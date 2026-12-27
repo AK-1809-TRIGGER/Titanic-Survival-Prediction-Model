@@ -1,68 +1,63 @@
+"""FastAPI entry point (uvicorn app:app)."""
+
+from contextlib import asynccontextmanager
+from typing import Literal
+
 from fastapi import FastAPI
-from pydantic import BaseModel, Field
-import numpy as np
-import joblib
+from pydantic import BaseModel, Field, field_validator
+
+from predictor import get_pipeline, predict_passenger
+
+
+@asynccontextmanager
+async def lifespan(app):
+    # Fail at startup if neither training nor loading succeeds.
+    get_pipeline()
+    yield
+
 
 app = FastAPI(
     title="Titanic Survival Predictor API",
-    description="Predict whether a Titanic passenger would survive 🚢",
-    version="1.0.0"
+    description="Educational historical dataset classifier, not a survival guarantee.",
+    version="2.0.0",
+    lifespan=lifespan,
 )
-
-# Load model and scaler at startup
-model = joblib.load("model.pkl")
-scaler = joblib.load("scaler.pkl")
 
 
 class PassengerInput(BaseModel):
-    pclass: int = Field(..., ge=1, le=3, description="Passenger class (1, 2, or 3)")
-    sex: str = Field(..., description="'male' or 'female'")
-    age: float = Field(..., ge=0, le=100, description="Age in years")
-    fare: float = Field(..., ge=0, description="Ticket fare")
+    pclass: int = Field(..., ge=1, le=3)
+    sex: Literal["male", "female"]
+    age: float | None = Field(..., ge=0, le=100, allow_inf_nan=False)
+    fare: float | None = Field(..., ge=0, allow_inf_nan=False)
+
+    @field_validator("sex", mode="before")
+    @classmethod
+    def normalize_sex(cls, value):
+        return value.strip().lower() if isinstance(value, str) else value
 
 
 class PredictionOutput(BaseModel):
     survived: bool
-    probability: float
+    probability: float = Field(..., ge=0, le=1)
     message: str
 
 
 @app.get("/")
 def root():
-    return {"message": "Titanic Survival Prediction API is running 🚢"}
+    return {"message": "Titanic Survival Prediction API is running"}
 
 
 @app.post("/predict", response_model=PredictionOutput)
 def predict(passenger: PassengerInput):
-    sex_encoded = 1 if passenger.sex.lower() == "female" else 0
-    is_child = passenger.age < 16
-    priority = sex_encoded == 1 or is_child  # female or child
-
-    features = np.array([[
-        passenger.pclass,
-        sex_encoded,
-        passenger.age,
-        passenger.fare,
-        int(is_child),
-        int(priority)
-    ]])
-
-    features_scaled = scaler.transform(features)
-    survived = bool(model.predict(features_scaled)[0])
-    probability = float(model.predict_proba(features_scaled)[0][1])
-
-    if survived:
-        msg = f"✅ Likely survived with {probability:.1%} probability"
-    else:
-        msg = f"❌ Likely did NOT survive. Survival probability: {probability:.1%}"
-
+    survived, probability = predict_passenger(**passenger.model_dump())
+    outcome = "survived" if survived else "did not survive"
+    message = f"Historical model predicts: {outcome}. Survival probability: {probability:.1%}"
     return PredictionOutput(
-        survived=survived,
-        probability=round(probability, 4),
-        message=msg
+        survived=survived, probability=round(probability, 4), message=message
     )
 
 
 @app.get("/health")
 def health():
+    get_pipeline()
     return {"status": "ok"}

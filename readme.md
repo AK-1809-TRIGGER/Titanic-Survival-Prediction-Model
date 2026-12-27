@@ -1,130 +1,129 @@
-# 🚢 Titanic Survival Prediction
+# Titanic survival prediction
 
-> My first end-to-end Machine Learning project — from raw data exploration to a deployed Streamlit app, containerized with Docker.
+A reproducible binary-classification portfolio project using the Titanic Kaggle
+training dataset. It demonstrates data preprocessing, feature engineering,
+evaluation against a baseline, and serving the same trained model through a
+FastAPI API and an independent Streamlit interface.
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Streamlit-FF4B4B?style=for-the-badge&logo=streamlit)](https://titanic-survival-prediction-model-2bjpwmpxsdntkeek9bjalj.streamlit.app/)
-[![Docker Hub](https://img.shields.io/badge/Docker%20Hub-Pull%20Image-2496ED?style=for-the-badge&logo=docker)](https://hub.docker.com/r/abhishek1255/titanic-survival)
-[![GitHub](https://img.shields.io/badge/GitHub-Source-181717?style=for-the-badge&logo=github)](https://github.com/AK-1809-TRIGGER/Titanic-Survival-Prediction-Model)
-<img width="512" height="512" alt="image" src="https://github.com/user-attachments/assets/5819bad3-75ec-49f1-9470-4f2390c793c5" />
+## Problem and design
 
----
+Given passenger class, recorded sex, age and ticket fare, estimate the
+probability that a passenger survived. Age and fare may be missing:
+the pipeline learns their medians using only training rows. It adds
+`IsChild` (age < 16) and `Priority` (female or child), scales numeric features,
+then fits Logistic Regression. Training and serving use the same pipeline, so
+feature engineering cannot silently diverge between the API and UI.
 
-## 🎯 What It Does
+## Evaluation
 
-Enter a passenger's details — class, age, gender, fare — and the model predicts whether they would have survived the Titanic disaster.
+Measured from the checked-in Kaggle training data (`891` rows), using a
+stratified 80:20 train/test split (`712` training, `179` test), random seed 42.
+All preprocessing is fitted after the split. The majority-class baseline and
+model use the same test rows.
 
-**Model Accuracy: 77%** using Logistic Regression with custom feature engineering.
+| Model | Accuracy | Balanced accuracy | F1 (survived) | ROC AUC |
+|:--|--:|--:|--:|--:|
+| Majority-class baseline | 61.45% | 50.00% | 0.000 | 0.500 |
+| Logistic Regression | 78.21% | 76.33% | 0.707 | 0.852 |
 
-🔗 **[Try the live app here](https://titanic-survival-prediction-model-2bjpwmpxsdntkeek9bjalj.streamlit.app/)**
+Model confusion matrix (actual rows, predicted columns in order 0, 1):
 
----
+| | Predicted 0 | Predicted 1 |
+|:--|--:|--:|
+| Actual 0 | 93 | 17 |
+| Actual 1 | 22 | 47 |
 
-## 🔍 Key Insights from EDA
+These are one held-out split, not a leaderboard score, production business
+impact, or evidence of generalization to new domains. Re-run training to
+generate the complete report, including precision and recall. Verified with
+Python 3.12, scikit-learn 1.8.0, pandas 2.2.3 and NumPy 2.3.5.
 
-| Finding | Survival Rate |
-|---------|--------------|
-| Female passengers | ~74% |
-| Male passengers | ~19% |
-| 1st class vs 3rd class | Significantly higher |
-| Children (under 16) | Higher than average |
+## Run locally
 
-These patterns reflect the real "women and children first" lifeboat protocol — and they directly shaped my feature engineering decisions.
+Python 3.12 recommended. No API keys, cloud account or paid service required.
 
----
-
-## ⚙️ Feature Engineering
-
-Two custom features built from EDA insights:
-
-- **`IsChild`** — `True` if passenger age < 16
-- **`Priority`** — `True` if passenger was female OR a child (mirrors actual lifeboat boarding priority)
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Tools |
-|-------|-------|
-| Data & ML | Python, Pandas, NumPy, Scikit-learn |
-| Model | Logistic Regression + StandardScaler |
-| Visualization | Seaborn, Matplotlib |
-| Frontend | Streamlit |
-| Serialization | Joblib |
-| Containerization | Docker |
-
----
-
-## 📁 Project Structure
-
-```
-Titanic-Survival-Prediction-Model/
-├── train.csv               # Kaggle training dataset
-├── titanic.py              # Trains model → saves model.pkl + scaler.pkl
-├── titanic.ipynb           # EDA notebook
-├── streamlit_app.py        # Streamlit UI (self-contained, no API needed)
-├── model.pkl               # Saved trained model
-├── scaler.pkl              # Saved StandardScaler
-├── requirements.txt        # Python dependencies
-└── Dockerfile              # For Docker deployment
-```
-
----
-
-## 🚀 Run with Docker
-
-```bash
-# Pull the pre-built image
-docker pull abhishek1255/titanic-survival:latest
-
-# Run the app
-docker run -p 8501:8501 abhishek1255/titanic-survival:latest
-```
-
-Open `http://localhost:8501` in your browser.
-
----
-
-## 💻 Run Locally
-
-```bash
-# 1. Clone the repo
+```shell
 git clone https://github.com/AK-1809-TRIGGER/Titanic-Survival-Prediction-Model.git
 cd Titanic-Survival-Prediction-Model
-
-# 2. Install dependencies
-pip install -r requirements.txt
-
-# 3. Train and save the model
+python -m venv .venv
+# Activate on Linux/macOS:
+source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
 python titanic.py
+python -m unittest discover -s tests -v
+```
 
-# 4. Launch the app
+The trainer writes `artifacts/pipeline.joblib` and `artifacts/metrics.json`.
+These are generated locally and ignored by Git. If the bundle is absent,
+the serving code trains the same pipeline in memory from the bundled data.
+Do not deserialize Joblib artifacts from unknown or untrusted sources.
+
+### Streamlit
+
+```shell
 streamlit run streamlit_app.py
 ```
 
----
+Open the displayed local address (usually `http://localhost:8501`).
+Choose an input and submit to get a predicted class and probability.
+The UI does not need the API process.
 
-## 🔮 What I'd Improve Next
+### FastAPI
 
-- [ ] Try Random Forest or XGBoost and compare accuracy
-- [ ] Add family size feature: `FamilySize = SibSp + Parch + 1`
-- [ ] Log-transform Fare to handle extreme outliers
-- [ ] Hyperparameter tuning with GridSearchCV
+```shell
+uvicorn app:app --host 127.0.0.1 --port 8000
+```
 
----
+Open interactive API docs at `http://localhost:8000/docs` or make a request:
 
-## 📊 Dataset
+```shell
+curl -X POST http://127.0.0.1:8000/predict \
+  -H 'Content-Type: application/json' \
+  -d '{"pclass":3,"sex":"female","age":28,"fare":10.0}'
+```
 
-Kaggle Titanic Competition — [Download train.csv](https://www.kaggle.com/competitions/titanic/data)
+Response: `survived` (model-predicted class), `probability` (probability of
+survival from 0 to 1), and `message`. Invalid inputs return HTTP 422. Use
+`null` for unknown age or fare. GET `/health` verifies the model is available.
 
----
+### Docker (API)
 
-## 👤 Author
+```shell
+docker build -t titanic-predictor .
+docker run --rm -p 8000:8000 titanic-predictor
+```
 
-**Abhishek** (AK-1809-TRIGGER)
-Started with Data Analysis → now building ML projects.
+The Dockerfile trains during build and starts the API on port 8000.
+The container definition is provided; image building is not verified here.
 
-[GitHub](https://github.com/AK-1809-TRIGGER) · [Docker Hub](https://hub.docker.com/r/abhishek1255)
+## Repository guide
 
----
+| Path | Purpose |
+|:--|:--|
+| `train.csv` | Existing Kaggle training dataset |
+| `titanic.ipynb` | Historical exploratory notebook; use the trainer for current evaluation |
+| `features.py` | Train-fitted imputation and shared feature engineering |
+| `titanic.py` | Reproducible split, pipeline training, evaluation, artifact generation |
+| `predictor.py` | Shared inference |
+| `app.py` | Validated HTTP API |
+| `streamlit_app.py` | Interactive UI |
+| `tests/` | Offline regression tests for model, API and UI |
+| `.github/workflows/tests.yml` | Automated training and regression tests |
 
-*If this helped you, leave a ⭐ — it means a lot for a first ML project!*
+The historical `model.pkl` and `scaler.pkl` remain in the repository but
+are not used by the current code. Regenerate the pipeline using the command
+above rather than relying on older artifacts.
+
+## Limitations and next steps
+
+- One small historical dataset and a single held-out split; no external
+  validation. Future work: grouped or repeated stratified cross-validation,
+  calibration and comparison with a tree-based model.
+- Recorded sex, class and the priority feature reflect historical
+  circumstances and inequalities. This model is strictly an educational
+  example and should not inform real-life safety or allocation decisions.
+- The API and UI can run locally. A production cloud deployment and
+  monitoring have not been established.
+
+Dataset: [Kaggle Titanic competition](https://www.kaggle.com/competitions/titanic/data).

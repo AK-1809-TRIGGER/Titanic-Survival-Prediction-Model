@@ -1,0 +1,6 @@
+# Local training artifacts and Python environments
+artifacts/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
