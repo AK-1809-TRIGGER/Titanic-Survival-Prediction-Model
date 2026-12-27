@@ -1,0 +1,42 @@
+{
+  "family": "titanic-predictor",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "runtimePlatform": {
+    "operatingSystemFamily": "LINUX",
+    "cpuArchitecture": "X86_64"
+  },
+  "executionRoleArn": "${EXECUTION_ROLE_ARN}",
+  "containerDefinitions": [
+    {
+      "name": "predictor",
+      "image": "${IMAGE_URI}",
+      "essential": true,
+      "user": "10001:10001",
+      "readonlyRootFilesystem": true,
+      "environment": [
+        {"name": "PORT", "value": "8000"}
+      ],
+      "portMappings": [
+        {"containerPort": 8000, "protocol": "tcp"}
+      ],
+      "healthCheck": {
+        "command": ["CMD", "python", "serve.py", "--healthcheck"],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 30
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "${LOG_GROUP}",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "predictor"
+        }
+      }
+    }
+  ]
+}

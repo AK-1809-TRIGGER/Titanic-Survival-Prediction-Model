@@ -4,3 +4,6 @@ artifacts/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# Rendered deployment config (contains local infrastructure identifiers)
+deploy/ecs-task.json

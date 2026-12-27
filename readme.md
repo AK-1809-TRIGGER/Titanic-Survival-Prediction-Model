@@ -91,11 +91,19 @@ survival from 0 to 1), and `message`. Invalid inputs return HTTP 422. Use
 
 ```shell
 docker build -t titanic-predictor .
-docker run --rm -p 8000:8000 titanic-predictor
+docker run --rm -p 127.0.0.1:8000:8000 titanic-predictor
 ```
 
-The Dockerfile trains during build and starts the API on port 8000.
-The container definition is provided; image building is not verified here.
+The Dockerfile trains during build, runs as a non-root user, and starts
+the API on port 8000 (or the platform's `PORT`). Its image health check
+exercises `/health`. The image build is not verified here.
+
+## Cloud deployment preparation
+
+See the [AWS ECS Fargate / Google Cloud Run runbook](deploy/README.md) for
+private registry and managed-container deployment recipes, a template for
+an ECS task definition, test/cleanup steps, and cloud interview concepts.
+No AWS/GCP service or cloud production deployment is claimed.
 
 ## Repository guide
 
