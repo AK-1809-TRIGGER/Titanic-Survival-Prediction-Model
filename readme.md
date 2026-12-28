@@ -67,7 +67,28 @@ streamlit run streamlit_app.py
 
 Open the displayed local address (usually `http://localhost:8501`).
 Choose an input and submit to get a predicted class and probability.
-The UI does not need the API process.
+The UI does not need the API process. It trains the model once in memory from
+`train.csv` and displays model evidence measured on the same held-out split,
+without needing downloaded or serialized model artifacts.
+
+#### Free Streamlit Community Cloud deployment
+
+In your own Streamlit Community Cloud workspace, select **Create app** from a
+GitHub repository. Use:
+
+- Repository: `AK-1809-TRIGGER/Titanic-Survival-Prediction-Model`
+- Branch: `main`
+- Main file: `streamlit_app.py`
+- Python: `3.12` (Advanced settings)
+- Secrets: none required
+
+The platform installs the checked-in `requirements.txt`, which includes the
+ML dependencies and Streamlit. On first app execution, the model is trained
+in memory from the bundled public competition data and reused for requests.
+No personal data upload, external inference endpoint or AWS/GCP service is
+required. Confirm that the app opens publicly, displays evaluation metrics
+and successfully predicts a hypothetical passenger before sharing a live link.
+A free Community Cloud app may sleep when idle; a visitor may need to wake it.
 
 ### FastAPI
 
