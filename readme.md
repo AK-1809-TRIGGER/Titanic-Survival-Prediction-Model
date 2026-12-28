@@ -1,5 +1,7 @@
 # Titanic survival prediction
 
+**[Open live Streamlit demo](https://titanic-survival-prediction-model-2bjpwmpxsdntkeek9bjalj.streamlit.app/)** · Enter a hypothetical passenger and run the classifier.
+
 A reproducible binary-classification portfolio project using the Titanic Kaggle
 training dataset. It demonstrates data preprocessing, feature engineering,
 evaluation against a baseline, and serving the same trained model through a
